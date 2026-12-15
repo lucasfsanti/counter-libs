@@ -70,3 +70,10 @@ criar a tag `v0.1.0` e trocar a dependência do pareador para
   Commander e saem num passo próprio.
 - Inscrição online, importação de jogadores por lista/CSV e a lista de Eventos.
 - O cache de artes (hoje junto da busca no Scryfall, que vai para o módulo `magic`).
+
+## Versões
+
+A cada merge na `main`, a Action `Release` (`.github/workflows/release.yml`) cria a tag `vX.Y.Z` e a release do
+GitHub, com as notas dos PRs. A versão é a do `package.json` quando ela for maior que a última tag; senão, a última
+tag com o último número + 1 (ex.: `v0.3.0` → `v0.3.1`). Para uma versão com novidade (número do meio), troque a
+`version` do `package.json` no próprio PR. Os apps passam a usar a versão nova trocando o `#vX.Y.Z` no `package.json`.

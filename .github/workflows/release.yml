@@ -1,0 +1,37 @@
+# A cada merge na main: cria a tag vX.Y.Z e a release do GitHub, com as notas
+# geradas a partir dos PRs. A versão é a do package.json quando ela for maior
+# que a última tag; senão, a última tag com o último número + 1 (ex.: v0.3.0 →
+# v0.3.1). Para subir o número do meio (mudança visível ou nova), troque a
+# "version" do package.json no PR.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Escolher a versão
+        id: versao
+        run: |
+          tag=$(bash .github/scripts/proxima-versao.sh)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then echo "existe=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Criar a tag e a release
+        if: steps.versao.outputs.existe != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.versao.outputs.tag }}
+        run: gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
