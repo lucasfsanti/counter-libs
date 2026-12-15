@@ -170,6 +170,14 @@ export function createSyncQueue<T>(options: SyncQueueOptions<T>) {
     return !pendingDeleteIds.value.includes(id)
   }
 
+  /**
+   * Mostra um erro de outra etapa da sincronização (ex.: ao baixar). O próximo
+   * envio bem-sucedido limpa, como os erros da própria fila.
+   */
+  function setError(e: unknown) {
+    lastError.value = errorMessage(e)
+  }
+
   /** A próxima mudança vai sem esperar `delayMs`. */
   function markUrgent() {
     urgent = true
@@ -217,6 +225,7 @@ export function createSyncQueue<T>(options: SyncQueueOptions<T>) {
     remove,
     schedule,
     markUrgent,
+    setError,
     start,
   }
 }

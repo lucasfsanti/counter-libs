@@ -148,6 +148,14 @@ describe('fila de envio', () => {
     expect(queue.pendingCount.value).toBe(0)
   })
 
+  it('erro de outra etapa aparece até o próximo envio bom', async () => {
+    const { queue } = setup()
+    queue.setError(new Error('falhou ao baixar'))
+    expect(queue.lastError.value).toBe('falhou ao baixar')
+    await queue.flush()
+    expect(queue.lastError.value).toBeUndefined()
+  })
+
   it('documento excluído do site sai daqui', async () => {
     const gone: string[] = []
     const { queue, state } = setup({
