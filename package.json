@@ -1,6 +1,6 @@
 {
   "name": "@countergamehouse/libs",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Parte funcional comum aos apps da Counter Game House: nuvem (Supabase, ao vivo, paginação), evento (tags, sorteio, novidades) e arte (foco pelo rosto). Sem tela e sem regra de jogo.",
   "type": "module",
   "private": true,

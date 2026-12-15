@@ -9,7 +9,7 @@ do Pokémon etc. fica em cada pareador). Veja `docs/ESTUDO-TELAO.md`, seção 7.
 
 | Módulo | O que tem | Como usar |
 |---|---|---|
-| `nuvem` | `useSupabase` (cliente, ou `null` sem histórico online), `listenLive` / `isLiveTopic` (canal ao vivo do Realtime, dividido entre quem ouve), `nuvem/liveSync` (busca periódica, rajadas de avisos, tabelas aceitas), `fetchAllPages` (consulta de 1000 em 1000), `usePaged` e `useShowMore` (paginação de listas carregadas) | composables e `fetchAllPages` sem importar; `@countergamehouse/libs/nuvem/liveSync` |
+| `nuvem` | `useSupabase` (cliente, ou `null` sem histórico online), `listenLive` / `isLiveTopic` (canal ao vivo do Realtime, dividido entre quem ouve), `nuvem/liveSync` (busca periódica, rajadas de avisos, tabelas aceitas), `fetchAllPages` (consulta de 1000 em 1000), `usePaged` e `useShowMore` (paginação de listas carregadas), `nuvem/syncQueue` (fila local-first de envio), `nuvem/syncLedger` (o que já foi enviado e o que falta, no localStorage), `nuvem/account` (login e conta), `nuvem/cloudStatus` (estado mostrado), `nuvem/contentHash` | composables e `fetchAllPages` sem importar; `@countergamehouse/libs/nuvem/...` |
 | `evento` | `evento/tags` (tags livres, filtro, catálogo, seletor em páginas), `useTagFilter` (filtro na URL), `evento/random` (sorteio com semente, embaralhar, ids), `evento/novidades` (tipos e regras dos avisos lidos) | `@countergamehouse/libs/evento/...`; `useTagFilter` sem importar |
 | `arte` | `arte/focus` (foco pelo rosto, posição da arte atrás de um nome), `arte/analyse` (`analyseArt`: face-api e smartcrop no navegador, carregados só na primeira análise) | `@countergamehouse/libs/arte/...` |
 
@@ -44,6 +44,44 @@ O modelo do detector de rostos (`public/models`, 5 MB) fica no app que usa `anal
 O Vitest dos apps precisa transformar o TypeScript das bibliotecas:
 `server: { deps: { inline: [/@countergamehouse\//] } }`.
 
+## Fila de envio e login
+
+Os apps guardam tudo no navegador e enviam ao histórico online quando dá.
+A parte comum fica aqui; o que enviar e como é de cada app:
+
+```ts
+import { createAccount } from '@countergamehouse/libs/nuvem/account'
+import { createIdListStore, createSyncStateStore } from '@countergamehouse/libs/nuvem/syncLedger'
+import { createSyncQueue, GONE } from '@countergamehouse/libs/nuvem/syncQueue'
+
+const account = createAccount({
+  client: useSupabase,
+  roleKey: 'meu-app:organizer',           // papel confirmado, para abrir sem internet
+  redirectTo: () => `${location.origin}/conta`,
+  onOrganizer: () => queue.flush(),        // logado como organizador, com internet
+})
+const queue = createSyncQueue<Torneio>({
+  items: () => torneios.value,
+  id: t => t.id,
+  state: createSyncStateStore('meu-app:sync:v1'),
+  deletes: createIdListStore('meu-app:delete:v1'),
+  canWrite: () => account.isOrganizer.value && account.online.value,
+  push: async t => { /* grava; retorna a data do banco, ou GONE se foi excluído do site */ },
+  pushDelete: async id => { /* exclui; pode repetir */ },
+  onGone: id => remover(id),
+})
+account.start()
+queue.start()
+```
+
+- Envia 1 s depois da última mudança (`markUrgent()` para enviar na hora), um envio
+  de cada vez, de novo a cada 60 s enquanto houver pendência e quando a internet volta.
+- `saveNow(id)` e `remove(id)` esperam o envio e dizem se chegou ao site.
+- `cloudStatus(...)` diz o que mostrar: `disabled`, `signed-out`, `player`, `syncing`,
+  `offline`, `error`, `pending` ou `synced`.
+- O login usa as funções do banco `ensure_profile`, `is_organizer` e `update_profile`
+  (nomes trocáveis em `rpc`). Mensagens de erro em português.
+
 ## Regras
 
 - Sem `.vue` e sem CSS. Sem citar comandante, mesa de 4, Pokémon...: o teste é
@@ -55,19 +93,8 @@ O Vitest dos apps precisa transformar o TypeScript das bibliotecas:
 - Mudança compatível por padrão (campo novo opcional, função nova em vez de mudar
   a assinatura); quando quebrar, a versão principal sobe.
 
-## Enquanto o repositório não existe
-
-O pacote mora em `pacotes/counter-libs` na branch do pareador e entra como
-`"file:pacotes/counter-libs"`; os testes rodam junto com os do pareador. Para
-levar ao repositório próprio: copiar esta pasta para a raiz do `counter-libs`,
-criar a tag `v0.1.0` e trocar a dependência do pareador para
-`github:lucasfsanti/counter-libs#v0.1.0`.
-
 ## O que ainda não veio
 
-- A fila local-first de envio ao Supabase (`syncState` e a parte genérica do
-  `useCloudSync`), o login e a conta: estão misturados com as regras do
-  Commander e saem num passo próprio.
 - Inscrição online, importação de jogadores por lista/CSV e a lista de Eventos.
 - O cache de artes (hoje junto da busca no Scryfall, que vai para o módulo `magic`).
 
