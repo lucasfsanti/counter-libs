@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Escolhe a tag da próxima release: a versão do package.json, se ela for maior
-# que a última tag vX.Y.Z; senão, a última tag com o último número + 1.
-# Não imprime nada se o commit atual já tem uma tag de versão.
+# Tag de versão deste commit: a que ele já tiver (vX.Y.Z) ou a próxima. A
+# próxima é a versão do package.json, se ela for maior que a última tag; senão,
+# a última tag com o último número + 1 (ex.: v0.3.0 → v0.3.1).
 set -euo pipefail
 
-if git tag --points-at HEAD | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+current=$(git tag --points-at HEAD | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1 || true)
+if [ -n "$current" ]; then
+  echo "$current"
   exit 0
 fi
 
